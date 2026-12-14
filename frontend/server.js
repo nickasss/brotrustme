@@ -109,6 +109,15 @@ const server = http.createServer((req, res) => {
   sendFile(res, file);
 });
 
+server.on("error", (e) => {
+  if (e.code === "EADDRINUSE") {
+    console.error(`Port ${PORT} is already in use. The page may already be running: open http://localhost:${PORT}`);
+    console.error(`Or start it on another port:  $env:PORT = '3001'; npm run ui`);
+    process.exit(1);
+  }
+  throw e;
+});
+
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`Bro, Trust Me is running at http://localhost:${PORT}`);
   console.log(`Reading the chain from ${RPC_URL}. Press Ctrl+C to stop.`);

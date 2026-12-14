@@ -1,6 +1,6 @@
 # Play in the browser
 
-The web page lets everyone play without typing console commands. It's the Part 2 front end: the page makes the secret and hash with ethers.js, MetaMask signs, and the contract checks.
+The web page lets everyone play without typing console commands. The page makes the secret and hash with ethers.js, MetaMask signs, and the contract checks.
 
 ## 1. Start everything
 

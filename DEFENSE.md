@@ -78,7 +78,7 @@ event LieRevealed(uint256 indexed roundId, uint8 lie, uint256 votesCast);
 event VoteRevealed(uint256 indexed roundId, address indexed voter, uint8 guess, bool correct);
 ```
 - **What events are:** logs stored with the transaction. Contracts can't read them, but apps can.
-- **Why we have them:** the Part 2 web page listens for them to update the screen.
+- **Why we have them:** the web page listens for them to update the screen.
 - **`indexed`:** lets apps filter, for example "all events for round 5".
 
 ### Modifier `roundExists`
@@ -242,14 +242,14 @@ Hardhat's deployment system. The module `ignition/modules/BroTrustMe.js` says "d
 The fee for computation and storage on Ethereum. Here we pay with free test ETH on the local node, so it costs nothing real.
 
 **What would you change for Part 2 and Part 3?**
-Part 2 is a web page where ethers.js makes the secret and hash in the browser and MetaMask signs the transactions, with events updating the screen. Later possibilities are a reveal deadline, hiding *who* voted, and named players.
+The web page already exists (section 4). Next possibilities are a reveal deadline, hiding *who* voted, and named players.
 
 **How do you know it works?**
 There are 27 automated tests (`npx hardhat test`). They cover a full two-round game, scoring, ties, every rejection, and the vote-copy attack.
 
 ---
 
-## 4. The web page (Part 2)
+## 4. The web page
 
 Files: `frontend/public/app.js` (all the game logic in the browser), `index.html`, `style.css`, and `frontend/server.js` (a ~100-line Node server with no extra packages).
 

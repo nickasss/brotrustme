@@ -105,7 +105,7 @@ Rejects: round doesn't exist, voting closed, teller voting, already voted, empty
 
 ```mermaid
 flowchart LR
-    subgraph Browser["Web page (Part 2)"]
+    subgraph Browser["Web page (frontend/)"]
         UI["Bro, Trust Me UI<br/>makes secret + hash<br/>with ethers.js"]
     end
     MM["MetaMask<br/>signs each transaction<br/>with the player's wallet"]
@@ -119,9 +119,9 @@ flowchart LR
     C -. "events: RoundStarted, VoteCommitted,<br/>LieRevealed, VoteRevealed" .-> UI
 ```
 
-In Part 1 the Hardhat console stands in for the web page and MetaMask: `ethers.getSigners()` gives the test accounts that sign each transaction.
+The web page is in `frontend/` (`npm run ui`, see [PLAY.md](PLAY.md)). Reads go to the node through the page's small server, and writes are signed by MetaMask. For playing on one laptop, the page can also send as one of the node's test accounts.
 
-In Part 2 the web page is in `frontend/` (`npm run ui`, see [PLAY.md](PLAY.md)). Reads go to the node through the page's small server, and writes are signed by MetaMask. For playing on one laptop, the page can also send as one of the node's test accounts.
+The Part 1 defense also calls every function from the Hardhat console ([DEMO.md](DEMO.md)). There, `ethers.getSigners()` gives the test accounts that sign each transaction.
 
 ## Known limitations
 
