@@ -1,1 +1,47 @@
-# brotrustme
+# Bro, Trust Me
+
+*Two truths. One lie. May resibo.*
+
+A two-truths-one-lie party game on Ethereum. One friend tells three stories, and everyone else tries to catch the lie. The lie and every guess are locked on-chain as hashes first (commit-reveal), so nobody can change their answer later.
+
+SE 4234 / SE 4244 Cryptography / Blockchain · Mini-dApp · Group **SUMAN**: Paul Andrei Ardiente (leader), Nicholae Sara
+
+## Docs
+
+- [PLAN.md](PLAN.md): problem, users, why blockchain, on-chain data, roles, function list, architecture
+- [DEMO.md](DEMO.md): live demo script (node → deploy → console)
+- [DEFENSE.md](DEFENSE.md): code walkthrough and likely panel questions
+
+## Quick start
+
+Requires Node.js 24 LTS.
+
+```powershell
+npm install
+npx hardhat compile
+npx hardhat test
+```
+
+Run locally (two terminals):
+
+```powershell
+npx hardhat node
+```
+
+```powershell
+npx hardhat ignition deploy ./ignition/modules/BroTrustMe.js --network localhost
+npx hardhat console --network localhost
+```
+
+Then follow [DEMO.md](DEMO.md).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `contracts/BroTrustMe.sol` | The contract |
+| `ignition/modules/BroTrustMe.js` | Ignition deployment module |
+| `test/BroTrustMe.js` | 27 tests |
+| `scripts/demo-console.js` | Console demo commands |
+
+Test accounts only. Never commit or share a real private key or seed phrase.
