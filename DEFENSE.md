@@ -249,8 +249,39 @@ There are 27 automated tests (`npx hardhat test`). They cover a full two-round g
 
 ---
 
-## 4. Practice
+## 4. The web page (Part 2)
+
+Files: `frontend/public/app.js` (all the game logic in the browser), `index.html`, `style.css`, and `frontend/server.js` (a ~100-line Node server with no extra packages).
+
+**What does the server do?**
+Three things: it serves the page; `/config.json` hands the page the contract address (read from Ignition's `deployed_addresses.json`) and the ABI (from the compiled artifact); `/rpc` passes JSON-RPC calls to the Hardhat node so the page can read the chain. It only listens on `127.0.0.1`.
+
+**Where does commit-reveal happen in the page?**
+- `newSecret()` makes 32 random bytes with `ethers.randomBytes`.
+- `makeHash()` uses `ethers.solidityPackedKeccak256(["uint8","bytes32","address"], …)`, exactly the contract's `computeHash`.
+- Only the hash is sent (`startRound` / `commitVote`). The number and secret are saved in the browser's `localStorage` until it's time to reveal.
+- To reveal, the page sends the saved number and secret (`revealLie` / `revealVote`), and the contract re-hashes and compares.
+
+**What if the secret is lost (other browser, cleared data)?**
+Each round card has a "Backup of your secret" while it's still hidden. If the page can't find a saved secret, it shows a form to type the number and secret in by hand.
+
+**How does the page know a saved secret is still good?**
+For a vote it recomputes the hash and compares it with `votes(roundId, me).voteHash` on-chain. For a lie it checks that the saved `startRound` transaction exists on this node and was sent by this account. After a node restart the old secrets fail these checks and are ignored.
+
+**Reads vs writes?**
+Reads (`roundCount`, `getRound`, `votes`, `scores`, `getPlayers`, `getWinners`, and the event logs) are free calls through `/rpc`. Writes need a signer: MetaMask (`BrowserProvider.getSigner()`) or, for one-laptop play, one of the node's unlocked test accounts (`JsonRpcProvider.getSigner(address)`).
+
+**How does the screen update?**
+The page listens for new blocks (`provider.on("block")`) and reloads the round list, the leaderboard and the activity feed. The feed and the per-round "who guessed what" come from the four events.
+
+**How are errors shown?**
+The page pulls the contract's `require` message out of the error, so a wrong reveal shows "Guess does not match hash", just like in the console.
+
+---
+
+## 5. Practice
 
 - Each of you should explain `revealVote` out loud, line by line, without notes.
 - Each of you should walk through the scoring of the demo round: why does the teller end with 1?
 - Run [DEMO.md](DEMO.md) from a fresh node, twice, taking turns.
+- Play a round in the browser ([PLAY.md](PLAY.md)) and explain what each button sends to the contract.

@@ -121,6 +121,8 @@ flowchart LR
 
 In Part 1 the Hardhat console stands in for the web page and MetaMask: `ethers.getSigners()` gives the test accounts that sign each transaction.
 
+In Part 2 the web page is in `frontend/` (`npm run ui`, see [PLAY.md](PLAY.md)). Reads go to the node through the page's small server, and writes are signed by MetaMask. For playing on one laptop, the page can also send as one of the node's test accounts.
+
 ## Known limitations
 
 - **Votes are hidden but voters are not.** Everyone can see *who* voted, just not what.

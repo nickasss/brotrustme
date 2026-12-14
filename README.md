@@ -11,6 +11,7 @@ SE 4234 / SE 4244 Cryptography / Blockchain · Mini-dApp · Group **SUMAN**: Pau
 - [PLAN.md](PLAN.md): problem, users, why blockchain, on-chain data, roles, function list, architecture
 - [DEMO.md](DEMO.md): live demo script (node → deploy → console)
 - [DEFENSE.md](DEFENSE.md): code walkthrough and likely panel questions
+- [PLAY.md](PLAY.md): play in the browser (web page + MetaMask)
 
 ## Quick start
 
@@ -35,6 +36,16 @@ npx hardhat console --network localhost
 
 Then follow [DEMO.md](DEMO.md), or run `npm run demo` to play a whole round in one go.
 
+### Play in the browser
+
+With the node running and the contract deployed:
+
+```powershell
+npm run ui
+```
+
+Open http://localhost:3000, connect MetaMask or pick a test account, and play. See [PLAY.md](PLAY.md).
+
 ## Layout
 
 | Path | What |
@@ -44,5 +55,7 @@ Then follow [DEMO.md](DEMO.md), or run `npm run demo` to play a whole round in o
 | `test/BroTrustMe.js` | 27 tests |
 | `scripts/demo-console.js` | Console demo commands |
 | `scripts/run-demo.js` | One-shot demo (`npm run demo`) |
+| `frontend/server.js` | Small local web server for the page (`npm run ui`) |
+| `frontend/public/` | The game page: `index.html`, `style.css`, `app.js` |
 
 Test accounts only. Never commit or share a real private key or seed phrase.

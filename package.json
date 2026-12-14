@@ -8,6 +8,7 @@
     "node": "hardhat node",
     "deploy": "hardhat ignition deploy ./ignition/modules/BroTrustMe.js --network localhost",
     "demo": "hardhat run scripts/run-demo.js --network localhost",
+    "ui": "node frontend/server.js",
     "console": "hardhat console --network localhost"
   },
   "repository": {
