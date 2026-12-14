@@ -1,11 +1,29 @@
+# Dependencies
 node_modules/
+
+# Secrets (never commit real keys or seed phrases)
 .env
 .env.*
 !.env.example
+
+# Hardhat build output
+/cache
+/artifacts
+
+# TypeChain files
+/typechain
+/typechain-types
+
+# solidity-coverage files
+/coverage
+/coverage.json
+
+# Ignition deployments to the local node (the node resets, so these go stale)
+ignition/deployments/chain-31337
+
+# OS / editor
 .DS_Store
 Thumbs.db
 *.log
-dist/
-build/
 .vscode/
 .idea/
