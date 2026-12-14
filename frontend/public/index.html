@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bro, Trust Me</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤞</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>BRO, <span>TRUST ME.</span></h1>
+      <p>Two truths, one lie. Every answer locked on-chain before anyone reveals.</p>
+    </div>
+    <div class="wallet" id="wallet"></div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main class="layout">
+    <section class="col-main">
+      <ol class="steps">
+        <li><b>Lock the lie.</b> The teller tells three stories out loud and locks which one is the lie.</li>
+        <li><b>Guess.</b> Friends lock a hidden guess. One per wallet per round.</li>
+        <li><b>Reveal the lie.</b> The teller reveals. Voting closes.</li>
+        <li><b>Reveal guesses.</b> Each correct guess +1. Teller +1 per friend fooled.</li>
+      </ol>
+
+      <section class="card start" id="start-card"></section>
+
+      <h2 class="section-title">Rounds</h2>
+      <div id="rounds" class="rounds"></div>
+    </section>
+
+    <aside class="col-side">
+      <section class="card" id="me-card"></section>
+      <section class="card">
+        <h2>Leaderboard</h2>
+        <div id="board"></div>
+      </section>
+      <section class="card">
+        <h2>Activity</h2>
+        <ul id="feed" class="feed"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="foot" id="foot"></footer>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="/vendor/ethers.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
