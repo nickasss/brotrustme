@@ -137,6 +137,26 @@ await c.getPlayers()
 | `getWinners()` | `[[teller, alice, bob], 1n]` | three-way tie at 1 |
 | `getPlayers()` | 4 addresses | everyone who played |
 
+## Quick run (backup or rehearsal check)
+
+To check that everything works before the defense, or as a backup if pasting goes wrong, run the whole round in one command (terminal 2, after steps 1 and 2):
+
+```powershell
+npm run demo
+```
+
+It runs [`scripts/run-demo.js`](scripts/run-demo.js): the same story, the three rejections, and the scores, with a label on each result. Expected ending:
+
+```
+teller (0xf39Fd6…)                 1
+alice (0x709979…)                  1
+bob (0x3C44Cd…)                    1
+carol (0x90F79b…)                  0
+getWinners top score               1
+```
+
+It starts a new round each time, so it works even after you've used the console. Scores add up across rounds, though, so for exactly these numbers run it on a fresh node. For the defense itself, use the console (step 3): the panel wants to see you type and explain each call.
+
 ## If something goes wrong
 
 | Problem | Fix |

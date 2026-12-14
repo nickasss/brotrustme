@@ -33,7 +33,7 @@ npx hardhat ignition deploy ./ignition/modules/BroTrustMe.js --network localhost
 npx hardhat console --network localhost
 ```
 
-Then follow [DEMO.md](DEMO.md).
+Then follow [DEMO.md](DEMO.md), or run `npm run demo` to play a whole round in one go.
 
 ## Layout
 
@@ -43,5 +43,6 @@ Then follow [DEMO.md](DEMO.md).
 | `ignition/modules/BroTrustMe.js` | Ignition deployment module |
 | `test/BroTrustMe.js` | 27 tests |
 | `scripts/demo-console.js` | Console demo commands |
+| `scripts/run-demo.js` | One-shot demo (`npm run demo`) |
 
 Test accounts only. Never commit or share a real private key or seed phrase.
