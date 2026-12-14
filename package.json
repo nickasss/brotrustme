@@ -1,0 +1,29 @@
+{
+  "name": "brotrustme",
+  "version": "1.0.0",
+  "description": "Bro, Trust Me: a two-truths-one-lie party game on Ethereum (commit-reveal). SE 4234/4244 Mini-dApp.",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy": "hardhat ignition deploy ./ignition/modules/BroTrustMe.js --network localhost",
+    "console": "hardhat console --network localhost"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nickasss/brotrustme.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/nickasss/brotrustme/issues"
+  },
+  "homepage": "https://github.com/nickasss/brotrustme#readme",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^6.1.2",
+    "hardhat": "^2.30.0"
+  },
+  "private": true
+}
