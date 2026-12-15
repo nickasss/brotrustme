@@ -11,20 +11,20 @@
   <header class="top">
     <div class="brand">
       <h1>BRO, <span>TRUST ME.</span></h1>
-      <p>Two truths, one lie. Every answer locked on-chain before anyone reveals.</p>
+      <p>Two truths, one lie. Lock your guesses. The teller reveals the lie and everyone scores.</p>
     </div>
     <div class="wallet" id="wallet"></div>
   </header>
 
   <div id="banner" class="banner" hidden></div>
 
-  <main class="layout">
+  <main class="layout setup">
     <section class="col-main">
       <ol class="steps">
-        <li><b>Lock the lie.</b> The teller tells three stories out loud and locks which one is the lie.</li>
-        <li><b>Guess.</b> Friends lock a hidden guess. One per wallet per round.</li>
-        <li><b>Reveal the lie.</b> The teller reveals. Voting closes.</li>
-        <li><b>Reveal guesses.</b> Each correct guess +1. Teller +1 per friend fooled.</li>
+        <li><b>Lock the lie.</b> The teller writes or tells three stories and locks which one is the lie.</li>
+        <li><b>Guess.</b> Take turns locking a hidden guess in seating order.</li>
+        <li><b>Reveal the lie.</b> The teller reveals after everyone guesses.</li>
+        <li><b>Automatic scoring.</b> Earn 1 point per correct guess or friend fooled. Reach 3 times the player count to win.</li>
       </ol>
 
       <section class="card start" id="start-card"></section>
@@ -50,6 +50,6 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="/vendor/ethers.umd.min.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

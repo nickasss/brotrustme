@@ -279,3 +279,33 @@ code {
 .toast.err { background: var(--bad); }
 @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .pick { transition: none; } }
+/* Story drafts and published rounds */
+.story-editor { border: 0; padding: 0; margin: 0; min-width: 0; }
+.story-editor legend { font-weight: 700; color: var(--blue); padding: 0; }
+.story-field { display: flex; gap: 12px; align-items: center; margin: 10px 0; }
+.story-field span { flex: none; font-size: 14px; font-weight: 700; }
+.story-field textarea {
+  flex: 1; min-width: 0; resize: vertical; font: inherit; color: var(--ink);
+  padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px;
+}
+.story-field textarea:focus { outline: 2px solid var(--blue); }
+.story-editor .lie-picker { margin-top: 10px; }
+.story-list { padding: 0; list-style-position: inside; }
+.story-list li {
+  white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0;
+  padding: 9px 12px; border-radius: 8px; background: var(--paper);
+}
+.story-list li::marker { color: var(--blue); font-weight: bold; }
+.story-list .lie { color: var(--bad); background: var(--bad-bg); }
+
+.layout.setup { grid-template-columns: 1fr; max-width: 820px; }
+.setup .col-side, .setup .section-title, .setup .rounds, .actions:empty { display: none; }
+.setup .start { order: -1; }
+.roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; margin: 16px 0; }
+.roster .btn[aria-pressed="true"] { color: white; background: var(--blue); border-color: var(--blue); }
+.roster .btn:disabled, .setup .btn:disabled { cursor: not-allowed; }
+
+.finish { text-align: center; padding: 12px; color: var(--blue); }
+.finish strong { text-transform: uppercase; letter-spacing: .08em; font-size: 13px; }
+.finish h2 { color: var(--red); font-size: clamp(24px, 4vw, 36px); margin: 8px 0; }
+.finish p { margin: 0; color: var(--ink); }

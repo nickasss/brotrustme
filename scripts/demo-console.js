@@ -9,33 +9,27 @@ const [teller, alice, bob, carol] = await ethers.getSigners()
 const hash = (choice, secret, addr) => ethers.solidityPackedKeccak256(["uint8", "bytes32", "address"], [choice, secret, addr])
 const newSecret = () => ethers.hexlify(ethers.randomBytes(32))
 
-// ---------- Feature 1: Lock the lie (teller says story #3 is the lie) ----------
+// ---------- Feature 1: Lock the lie (teller says story 3 is the lie) ----------
 const tellerSecret = newSecret()
+await c.connect(teller).startGame([teller, alice, bob, carol])
 await c.connect(teller).startRound(hash(3, tellerSecret, teller.address))
 await c.roundCount()
 await c.getRound(1)
 
-// ---------- Feature 2: Cast hidden votes ----------
-const aliceSecret = newSecret()
-const bobSecret = newSecret()
-const carolSecret = newSecret()
-await c.connect(alice).commitVote(1, hash(3, aliceSecret, alice.address))
-await c.connect(bob).commitVote(1, hash(3, bobSecret, bob.address))
-await c.connect(carol).commitVote(1, hash(1, carolSecret, carol.address))
-await c.votes(1, alice.address)
+// ---------- Feature 2: Lock guesses ----------
+await c.connect(alice).commitVote(1, 3)
+await c.connect(bob).commitVote(1, 3)
+await c.connect(carol).commitVote(1, 1)
 await c.getRound(1)
 
 // Rejections (each should fail with a clear message)
-await c.connect(teller).commitVote(1, hash(1, newSecret(), teller.address)).catch(e => e.message)
-await c.connect(alice).commitVote(1, hash(2, newSecret(), alice.address)).catch(e => e.message)
+await c.connect(teller).commitVote(1, 1).catch(e => e.message)
+await c.connect(alice).commitVote(1, 2).catch(e => e.message)
 await c.connect(teller).revealLie(1, 1, tellerSecret).catch(e => e.message)
 
 // ---------- Feature 3: Reveal and score ----------
 await c.connect(teller).revealLie(1, 3, tellerSecret)
 await c.scores(teller.address)
-await c.connect(alice).revealVote(1, 3, aliceSecret)
-await c.connect(bob).revealVote(1, 3, bobSecret)
-await c.connect(carol).revealVote(1, 1, carolSecret)
 
 // Scores: teller 1 (fooled carol), alice 1, bob 1, carol 0
 await c.scores(teller.address)
