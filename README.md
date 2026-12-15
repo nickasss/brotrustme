@@ -2,7 +2,7 @@
 
 *Two truths. One lie. May resibo.*
 
-A two-truths-one-lie party game on Ethereum. One friend tells three stories, and everyone else tries to catch the lie. The lie and every guess are locked on-chain as hashes first (commit-reveal), so nobody can change their answer later.
+A two-truths-one-lie party game on Ethereum. One friend tells three stories, and everyone else tries to catch the lie. The teller commits to a hidden lie. Everyone else locks one guess in turn. The contract scores the entire round when the teller reveals the lie. The page hides guess numbers, but the local blockchain records them in transaction inputs.
 
 SE 4234 / SE 4244 Cryptography / Blockchain · Mini-dApp · Group **SUMAN**: Paul Andrei Ardiente (leader), Nicholae Sara
 

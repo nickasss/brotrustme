@@ -2,7 +2,7 @@
 
 Rehearse this at least twice. Every step was run and checked on a real local node.
 
-**Story for the demo:** the teller (account 0) says story **#3** is the lie. Alice and Bob guess #3 (correct). Carol guesses #1 (fooled).
+**Story for the demo:** the teller (account 0) says story **3** is the lie. Alice and Bob guess 3 (correct). Carol guesses 1 (fooled).
 
 ## 0. Before the defense
 
@@ -61,6 +61,7 @@ const newSecret = () => ethers.hexlify(ethers.randomBytes(32))
 
 ```js
 const tellerSecret = newSecret()
+await c.connect(teller).startGame([teller, alice, bob, carol])
 await c.connect(teller).startRound(hash(3, tellerSecret, teller.address))
 await c.roundCount()
 await c.getRound(1)
@@ -72,29 +73,24 @@ await c.getRound(1)
 | `roundCount()` | `1n` |
 | `getRound(1)` | `[tellerAddress, false, 0n, 0n]`: not revealed, lie hidden as 0, 0 votes |
 
-### Feature 2: Cast hidden votes
+### Feature 2: Lock guesses
 
 ```js
-const aliceSecret = newSecret()
-const bobSecret = newSecret()
-const carolSecret = newSecret()
-await c.connect(alice).commitVote(1, hash(3, aliceSecret, alice.address))
-await c.connect(bob).commitVote(1, hash(3, bobSecret, bob.address))
-await c.connect(carol).commitVote(1, hash(1, carolSecret, carol.address))
-await c.votes(1, alice.address)
+await c.connect(alice).commitVote(1, 3)
+await c.connect(bob).commitVote(1, 3)
+await c.connect(carol).commitVote(1, 1)
 await c.getRound(1)
 ```
 
 | Command | Expect |
 |---|---|
-| `votes(1, alice.address)` | `[0x…(some hash), false, 0n]`: only a hash is stored, and the guess is still hidden. The hash differs every run because the secret is random. |
 | `getRound(1)` | `[…, false, 0n, 3n]`: 3 votes |
 
 ### Show that the rules are enforced
 
 ```js
-await c.connect(teller).commitVote(1, hash(1, newSecret(), teller.address)).catch(e => e.message)
-await c.connect(alice).commitVote(1, hash(2, newSecret(), alice.address)).catch(e => e.message)
+await c.connect(teller).commitVote(1, 1).catch(e => e.message)
+await c.connect(alice).commitVote(1, 2).catch(e => e.message)
 await c.connect(teller).revealLie(1, 1, tellerSecret).catch(e => e.message)
 ```
 
@@ -102,7 +98,7 @@ await c.connect(teller).revealLie(1, 1, tellerSecret).catch(e => e.message)
 |---|---|
 | Teller votes in own round | `'Teller cannot vote'` |
 | Alice votes twice | `'Already voted'` |
-| Teller tries to change the lie to #1 | `'Lie does not match hash'` |
+| Teller tries to change the lie to 1 | `'Lie does not match hash'` |
 
 ### Feature 3: Reveal and score
 
@@ -111,13 +107,7 @@ await c.connect(teller).revealLie(1, 3, tellerSecret)
 await c.scores(teller.address)
 ```
 
-The teller's score is `3n` (+1 for each of the 3 votes). Voting is now closed.
-
-```js
-await c.connect(alice).revealVote(1, 3, aliceSecret)
-await c.connect(bob).revealVote(1, 3, bobSecret)
-await c.connect(carol).revealVote(1, 1, carolSecret)
-```
+The teller scores one point for fooling Carol. Alice and Bob each score one point immediately. Alice can now start round 2.
 
 ```js
 await c.scores(teller.address)

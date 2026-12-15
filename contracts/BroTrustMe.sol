@@ -2,16 +2,8 @@
 pragma solidity ^0.8.24;
 
 /// @title Bro, Trust Me: two truths, one lie, may resibo
-/// @notice A teller tells three stories, one of them a lie. Everyone else
-///         guesses which one is the lie. Both the lie and the guesses use
-///         commit-reveal: a hash goes on-chain first, and the real number is
-///         revealed later and checked against that hash.
-/// @dev    Flow of one round:
-///           1. teller   -> startRound(lieHash)            (Lock the lie)
-///           2. players  -> commitVote(roundId, voteHash)  (Cast a vote)
-///           3. teller   -> revealLie(roundId, lie, secret)  (closes voting)
-///           4. players  -> revealVote(roundId, guess, secret)
-///         Hash = keccak256(abi.encodePacked(uint8 choice, bytes32 secret, address player))
+/// @notice The teller commits to a lie. Each other player locks one guess.
+/// Revealing the lie scores the whole round and either ends the game or advances to the next teller.
 contract BroTrustMe {
     // ------------------------------------------------------------------
     // Data
@@ -25,13 +17,7 @@ contract BroTrustMe {
         bytes32 lieHash;     // hash of (lie, secret, teller)
         bool lieRevealed;    // true once the teller revealed: voting is closed
         uint8 lie;           // 0 until revealed, then 1, 2 or 3
-        uint256 voteCount;   // how many hidden votes were cast
-    }
-
-    struct Vote {
-        bytes32 voteHash;    // hash of (guess, secret, voter); 0 = has not voted
-        bool revealed;       // true once the voter revealed their guess
-        uint8 guess;         // 0 until revealed, then 1, 2 or 3
+        uint256 voteCount;   // how many votes were cast
     }
 
     /// @notice Number of rounds started so far. Round IDs are 1..roundCount.
@@ -39,25 +25,69 @@ contract BroTrustMe {
 
     mapping(uint256 => Round) private rounds;
 
-    /// @notice votes[roundId][player] -> that player's vote in that round.
-    mapping(uint256 => mapping(address => Vote)) public votes;
+    // Zero means no vote. Transaction inputs are public even for private storage.
+    mapping(uint256 => mapping(address => uint8)) private guesses;
 
     /// @notice Total score of each player across all rounds (one global game).
     mapping(address => uint256) public scores;
 
-    /// @notice True once an address has started a round or voted.
+    /// @notice True for members of the selected roster.
     mapping(address => bool) public isPlayer;
 
     address[] private players;
+    uint256 public constant MAX_PLAYERS = 5;
+    enum Phase { Setup, Tell, Guess, RevealLie, Finished }
+
+    function winningScore() public view returns (uint256) {
+        return 3 * players.length;
+    }
+
+    /// Select the table once, in the order players will tell stories.
+    function startGame(address[] calldata roster) external {
+        require(players.length == 0, "Game already started");
+        require(roster.length >= 2 && roster.length <= MAX_PLAYERS, "Choose 2 to 5 players");
+        require(roster[0] == msg.sender, "First player must start");
+        for (uint256 i = 0; i < roster.length; i++) {
+            address player = roster[i];
+            require(player != address(0) && !isPlayer[player], "Invalid or duplicate player");
+            isPlayer[player] = true;
+            players.push(player);
+        }
+    }
+
+    /// Guesses go around the table starting just after the teller.
+    function getTurn() public view returns (Phase phase, address player) {
+        uint256 n = players.length;
+        if (n == 0) return (Phase.Setup, address(0));
+        Round storage round = rounds[roundCount];
+        if (roundCount == 0 || round.lieRevealed) {
+            // Check the final tally, including every point awarded in the last round.
+            uint256 target = winningScore();
+            for (uint256 i = 0; i < n; i++) {
+                if (scores[players[i]] >= target) return (Phase.Finished, address(0));
+            }
+            return (Phase.Tell, players[roundCount % n]);
+        }
+        if (round.voteCount < n - 1)
+            return (Phase.Guess, players[(roundCount + round.voteCount) % n]);
+        return (Phase.RevealLie, round.teller);
+    }
+
+    function _checkTurn(Phase expected) private view {
+        (Phase phase, address player) = getTurn();
+        require(phase != Phase.Finished, "Game over");
+        require(phase == expected && player == msg.sender, "Not your turn");
+    }
 
     // ------------------------------------------------------------------
     // Events
     // ------------------------------------------------------------------
 
     event RoundStarted(uint256 indexed roundId, address indexed teller);
+    event StoriesPublished(uint256 indexed roundId, string[3] stories);
     event VoteCommitted(uint256 indexed roundId, address indexed voter);
     event LieRevealed(uint256 indexed roundId, uint8 lie, uint256 votesCast);
-    event VoteRevealed(uint256 indexed roundId, address indexed voter, uint8 guess, bool correct);
+    event VoteScored(uint256 indexed roundId, address indexed voter, bool correct);
 
     // ------------------------------------------------------------------
     // Modifiers
@@ -76,8 +106,27 @@ contract BroTrustMe {
     /// @param lieHash computeHash(lie, secret, tellerAddress), made off-chain
     /// @return roundId the ID of the new round
     function startRound(bytes32 lieHash) external returns (uint256 roundId) {
+        return _startRound(lieHash);
+    }
+
+    /// @notice Publish the three public statements with the hidden answer in one transaction.
+    /// The page reads this event for each round. The contract only needs the hash for scoring.
+    function startRoundWithStories(bytes32 lieHash, string[3] calldata stories)
+        external returns (uint256 roundId)
+    {
+        for (uint256 i = 0; i < stories.length; i++) {
+            uint256 size = bytes(stories[i]).length;
+            require(size > 0 && size <= 512, "Invalid story length");
+        }
+        roundId = _startRound(lieHash);
+        emit StoriesPublished(roundId, stories);
+    }
+
+    // Spoken and written rounds use exactly the same scoring and commitment rules.
+    function _startRound(bytes32 lieHash) private returns (uint256 roundId) {
         require(lieHash != bytes32(0), "Lie hash is empty");
 
+        _checkTurn(Phase.Tell);
         roundCount++;
         roundId = roundCount;
 
@@ -85,39 +134,28 @@ contract BroTrustMe {
         round.teller = msg.sender;
         round.lieHash = lieHash;
 
-        _addPlayer(msg.sender);
         emit RoundStarted(roundId, msg.sender);
     }
 
     // ------------------------------------------------------------------
-    // Feature 2: Cast a vote (hidden until revealed)
+    // Feature 2: Lock one guess per player
     // ------------------------------------------------------------------
 
-    /// @notice Cast a hidden vote: one per wallet per round, teller excluded.
-    /// @param voteHash computeHash(guess, secret, voterAddress), made off-chain
-    function commitVote(uint256 roundId, bytes32 voteHash) external roundExists(roundId) {
+    function commitVote(uint256 roundId, uint8 guess) external roundExists(roundId) {
         Round storage round = rounds[roundId];
-        Vote storage vote = votes[roundId][msg.sender];
-
         require(!round.lieRevealed, "Voting is closed");
         require(msg.sender != round.teller, "Teller cannot vote");
-        require(vote.voteHash == bytes32(0), "Already voted");
-        require(voteHash != bytes32(0), "Vote hash is empty");
+        require(guesses[roundId][msg.sender] == 0, "Already voted");
+        require(guess >= MIN_CHOICE && guess <= MAX_CHOICE, "Guess must be 1, 2 or 3");
+        _checkTurn(Phase.Guess);
 
-        vote.voteHash = voteHash;
+        guesses[roundId][msg.sender] = guess;
         round.voteCount++;
-
-        _addPlayer(msg.sender);
         emit VoteCommitted(roundId, msg.sender);
     }
 
-    // ------------------------------------------------------------------
-    // Feature 3: Reveal and score
-    // ------------------------------------------------------------------
-
-    /// @notice Teller reveals the lie. This closes voting and gives the
-    ///         teller +1 per vote cast; each correct guess revealed later
-    ///         takes 1 point back. Net teller score = players fooled.
+    /// @notice Each guess awards exactly one point, to the correct voter
+    /// or to the teller if that voter was fooled.
     function revealLie(uint256 roundId, uint8 lie, bytes32 secret) external roundExists(roundId) {
         Round storage round = rounds[roundId];
 
@@ -126,50 +164,25 @@ contract BroTrustMe {
         require(lie >= MIN_CHOICE && lie <= MAX_CHOICE, "Lie must be 1, 2 or 3");
         require(computeHash(lie, secret, msg.sender) == round.lieHash, "Lie does not match hash");
 
+        _checkTurn(Phase.RevealLie);
         round.lieRevealed = true;
         round.lie = lie;
-        scores[round.teller] += round.voteCount;
-
         emit LieRevealed(roundId, lie, round.voteCount);
-    }
 
-    /// @notice Voter reveals their guess after the lie is out.
-    ///         Correct guess: voter +1, teller -1. Wrong guess: no change.
-    /// @return correct true if the guess matched the lie
-    function revealVote(uint256 roundId, uint8 guess, bytes32 secret)
-        external
-        roundExists(roundId)
-        returns (bool correct)
-    {
-        Round storage round = rounds[roundId];
-        Vote storage vote = votes[roundId][msg.sender];
-
-        require(round.lieRevealed, "Lie not revealed yet");
-        require(vote.voteHash != bytes32(0), "You did not vote");
-        require(!vote.revealed, "Vote already revealed");
-        require(guess >= MIN_CHOICE && guess <= MAX_CHOICE, "Guess must be 1, 2 or 3");
-        require(computeHash(guess, secret, msg.sender) == vote.voteHash, "Guess does not match hash");
-
-        vote.revealed = true;
-        vote.guess = guess;
-
-        correct = (guess == round.lie);
-        if (correct) {
-            scores[msg.sender] += 1;
-            // Safe: the teller received +1 for this vote in revealLie,
-            // and each vote can only be revealed once.
-            scores[round.teller] -= 1;
+        for (uint256 i = 0; i < players.length; i++) {
+            address voter = players[i];
+            if (voter == round.teller) continue;
+            bool correct = guesses[roundId][voter] == lie;
+            scores[correct ? voter : round.teller]++;
+            emit VoteScored(roundId, voter, correct);
         }
-
-        emit VoteRevealed(roundId, msg.sender, guess, correct);
     }
 
     // ------------------------------------------------------------------
     // Reads (free to call)
     // ------------------------------------------------------------------
 
-    /// @notice The hash both commits use. Players compute it off-chain
-    ///         before committing; the contract recomputes it when revealing.
+    /// @notice Verify the teller's original commitment.
     function computeHash(uint8 choice, bytes32 secret, address player) public pure returns (bytes32) {
         return keccak256(abi.encodePacked(choice, secret, player));
     }
@@ -219,14 +232,4 @@ contract BroTrustMe {
         }
     }
 
-    // ------------------------------------------------------------------
-    // Internal helpers
-    // ------------------------------------------------------------------
-
-    function _addPlayer(address player) private {
-        if (!isPlayer[player]) {
-            isPlayer[player] = true;
-            players.push(player);
-        }
-    }
 }
