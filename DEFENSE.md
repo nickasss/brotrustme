@@ -5,23 +5,25 @@ Every member is graded individually, and code you can't explain earns no points.
 | Presents first | Paul (leader) | Nicholae |
 |---|---|---|
 | Slides | Problem, users, why blockchain, architecture | Features, function list, scoring |
-| Code | Data and structs, `roundExists`, `startRound`, `revealLie` | `commitVote`, `revealVote`, `computeHash`, `getWinners`, events |
-| Demo | Start node, deploy, Setup, Feature 1 | Feature 2, rejections, Feature 3 |
+| Code | Data, `startGame`, `getTurn` / `_checkTurn`, `startRound` / `startRoundWithStories`, `revealLie` | `roundExists`, `commitVote`, `computeHash`, `getWinners`, events |
+| Demo | Start node, deploy, Setup, Feature 0, Feature 1 | Feature 2, rejections, Feature 3 |
 
 ---
 
-## 1. The big idea: commit-reveal
+## 1. The big idea: commit-reveal for the lie
 
 Putting the answer on a blockchain means everyone can read it, so you can't store the lie directly. Instead:
 
-1. **Commit:** store a *hash* of the answer. A hash is a fingerprint. You can't work backwards from it, but the same input always gives the same hash.
-2. **Reveal:** later, send the real answer and the secret. The contract hashes them again and checks that it gets the same fingerprint.
+1. **Commit:** store a *hash* of the lie. A hash is a fingerprint. You can't work backwards from it, but the same input always gives the same hash.
+2. **Reveal:** later, send the real lie and the secret. The contract hashes them again and checks that it gets the same fingerprint.
 
-Because the hash was stored first, **you can't change your answer later**: a different answer gives a different hash, and the `require` fails.
+Because the hash was stored first, **the teller can't change the lie later**: a different lie gives a different hash, and the `require` fails.
 
 **Why the secret?** There are only 3 possible answers. Without a secret, anyone could hash 1, 2 and 3 themselves and see which one matches. A random 32-byte secret makes that impossible.
 
-**Why the player's address in the hash?** Without it, Dave could copy Alice's vote hash from the chain, wait for Alice to reveal her guess and secret, then reveal the same thing and steal a point. With Alice's address inside the hash, Dave's reveal is hashed with *Dave's* address and doesn't match. (There's a test for exactly this.)
+**Why the teller's address in the hash?** It ties the commitment to the teller who made it. Another wallet can't reuse a copied hash for its own round, because its reveal would be hashed with a different address.
+
+**What about the guesses?** Guesses are sent as plain numbers (`commitVote(roundId, guess)`). They can't be changed once sent, and the lie is only revealed after everyone has guessed, so nobody can switch to the right answer. But they are **not secret**: see "Can a player cheat?" in section 3.
 
 ---
 
@@ -37,96 +39,91 @@ pragma solidity ^0.8.24;
 - **`pragma`:** compile with Solidity 0.8.24 or newer within 0.8.x. We compile with 0.8.28.
 - **Overflow safety:** since 0.8, arithmetic is checked automatically. If a number would overflow or underflow, the transaction reverts.
 
-### Constants and structs
+### Constants, struct and data
 
 ```solidity
 uint8 public constant MIN_CHOICE = 1;
 uint8 public constant MAX_CHOICE = 3;
-```
-- **What they are:** the valid story numbers.
-- **`constant`:** the value is fixed at compile time and costs no storage.
-
-```solidity
+uint256 public constant MAX_PLAYERS = 5;
 struct Round { address teller; bytes32 lieHash; bool lieRevealed; uint8 lie; uint256 voteCount; }
-struct Vote  { bytes32 voteHash; bool revealed; uint8 guess; }
+enum Phase { Setup, Tell, Guess, RevealLie, Finished }
 ```
-- **What a struct is:** a group of related fields, like a row in a table.
-- **`lie` and `guess`:** both stay `0` until revealed. 0 is never a valid answer, so 0 means "hidden".
-- **`voteHash == 0`:** means "this wallet hasn't voted".
-
-### State variables
+- **`constant`:** fixed at compile time, costs no storage.
+- **`struct Round`:** one row per round. `lie` stays `0` until revealed; 0 is never a valid answer, so 0 means "hidden".
+- **`enum Phase`:** names for the game's stages. In the console they show as numbers: 0 Setup, 1 Tell, 2 Guess, 3 RevealLie, 4 Finished.
 
 | Variable | Meaning |
 |---|---|
+| `address[] private players` + `mapping(address => bool) public isPlayer` | The table in turn order. The array gives the order and lets us loop; the mapping makes "is X at the table?" instant and stops duplicates. |
 | `uint256 public roundCount` | Rounds so far. Also the newest round's ID. |
-| `mapping(uint256 => Round) private rounds` | Round ID → round data. Private, so it's read through `getRound` instead. |
-| `mapping(uint256 => mapping(address => Vote)) public votes` | Round ID → player → that player's vote. `public` creates a free getter `votes(roundId, player)`. |
-| `mapping(address => uint256) public scores` | Player → total score. |
-| `mapping(address => bool) public isPlayer` + `address[] private players` | Every player once. A mapping can't be looped over, so the array lets `getWinners` loop. The mapping stops duplicates. |
+| `mapping(uint256 => Round) private rounds` | Round ID → round data. Read through `getRound`. |
+| `mapping(uint256 => mapping(address => uint8)) private guesses` | Round ID → player → guess (0 = no guess yet). |
+| `mapping(address => uint256) public scores` | Player → total score. `public` creates a free getter `scores(player)`. |
 
-**Mapping vs array:**
-- A mapping is a lookup table. Every key exists and returns 0 by default, and you can't list the keys.
-- An array can be looped over, but checking "is X in it?" means scanning the whole thing.
-- So we use both together.
+**`private` doesn't mean secret.** It only stops *other contracts* from reading the variable. Anyone can read the raw storage or the transaction inputs. That's why the lie is stored as a hash.
 
-### Events
+### `startGame` (Feature 0)
 
 ```solidity
-event RoundStarted(uint256 indexed roundId, address indexed teller);
-event VoteCommitted(uint256 indexed roundId, address indexed voter);
-event LieRevealed(uint256 indexed roundId, uint8 lie, uint256 votesCast);
-event VoteRevealed(uint256 indexed roundId, address indexed voter, uint8 guess, bool correct);
-```
-- **What events are:** logs stored with the transaction. Contracts can't read them, but apps can.
-- **Why we have them:** the web page listens for them to update the screen.
-- **`indexed`:** lets apps filter, for example "all events for round 5".
-
-### Modifier `roundExists`
-
-```solidity
-modifier roundExists(uint256 roundId) {
-    require(roundId >= 1 && roundId <= roundCount, "Round does not exist");
-    _;
+require(players.length == 0, "Game already started");
+require(roster.length >= 2 && roster.length <= MAX_PLAYERS, "Choose 2 to 5 players");
+require(roster[0] == msg.sender, "First player must start");
+for (...) {
+    require(player != address(0) && !isPlayer[player], "Invalid or duplicate player");
+    isPlayer[player] = true;
+    players.push(player);
 }
 ```
-- **What it does:** runs this check before the function body. The `_;` marks where the function body runs.
-- **Why IDs start at 1:** round 0 doesn't exist, and an unknown ID would otherwise read an empty round.
+- **Once only:** after the table is set, `players.length` is no longer 0.
+- **First player must start:** whoever sets up the table must be in it, first.
+- **No duplicates:** `isPlayer` is checked before adding, so one wallet can't take two seats.
 
-### `startRound` (Feature 1)
+### `getTurn` and `_checkTurn`
+
+`getTurn()` works out the phase and whose turn it is from data already stored, so nothing extra is saved:
+
+1. No players yet → **Setup**.
+2. No round yet, or the last round's lie is revealed → if anyone has reached `winningScore()` (3 × players), **Finished**; otherwise **Tell**, by `players[roundCount % n]`. Tellers rotate round by round.
+3. Not everyone has guessed (`voteCount < n − 1`) → **Guess**, by `players[(roundCount + voteCount) % n]`: starting just after the teller and going around.
+4. Everyone has guessed → **RevealLie**, by the teller.
+
+`_checkTurn(expected)` is called inside every write: it rejects with `"Game over"` once finished, or `"Not your turn"` if the phase or the sender is wrong.
+
+### `startRound` / `startRoundWithStories` (Feature 1)
 
 ```solidity
-function startRound(bytes32 lieHash) external returns (uint256 roundId) {
+function _startRound(bytes32 lieHash) private returns (uint256 roundId) {
     require(lieHash != bytes32(0), "Lie hash is empty");
+    _checkTurn(Phase.Tell);
     roundCount++;
     roundId = roundCount;
     Round storage round = rounds[roundId];
     round.teller = msg.sender;
     round.lieHash = lieHash;
-    _addPlayer(msg.sender);
     emit RoundStarted(roundId, msg.sender);
 }
 ```
-- **`external`:** can only be called from outside, by a wallet or another contract.
-- **`msg.sender`:** whoever signed this transaction. That wallet becomes the teller.
-- **`Round storage round`:** a *pointer* to the stored round. Writing to `round.x` writes directly to the blockchain. (`memory` would be a temporary copy, and changes to it would be lost.)
-- **Empty hash check:** rejects an empty hash, because a zero hash means nothing was committed.
-- **Return value:** `roundId` is returned, but the console shows a transaction object for writes. Read `roundCount()` or the `RoundStarted` event to get the ID.
+- **Two ways in, same rules:** `startRound` is for stories told out loud; `startRoundWithStories` also checks each written story is 1–512 bytes and publishes them in `StoriesPublished`. Both call the private `_startRound`.
+- **`msg.sender`:** whoever signed this transaction becomes the teller.
+- **`Round storage round`:** a *pointer* to the stored round. Writing to `round.x` writes to the blockchain. (`memory` would be a temporary copy.)
+- **Return value:** the console shows a transaction object for writes. Read `roundCount()` or the `RoundStarted` event to get the ID.
 
 ### `commitVote` (Feature 2)
 
 ```solidity
 require(!round.lieRevealed, "Voting is closed");
 require(msg.sender != round.teller, "Teller cannot vote");
-require(vote.voteHash == bytes32(0), "Already voted");
-require(voteHash != bytes32(0), "Vote hash is empty");
-vote.voteHash = voteHash;
+require(guesses[roundId][msg.sender] == 0, "Already voted");
+require(guess >= MIN_CHOICE && guess <= MAX_CHOICE, "Guess must be 1, 2 or 3");
+_checkTurn(Phase.Guess);
+guesses[roundId][msg.sender] = guess;
 round.voteCount++;
+emit VoteCommitted(roundId, msg.sender);
 ```
-- **Voting is closed:** once the lie is out, new votes would be cheating.
 - **Teller cannot vote:** the teller knows the answer.
-- **Already voted:** one vote per wallet per round. A non-zero stored hash means this wallet already voted.
-- **Empty hash:** must be non-zero, otherwise it would look like "not voted".
-- **`voteCount`:** counted now, so the teller can be paid when revealing.
+- **Already voted:** a non-zero stored guess means this wallet already guessed. Guesses can't be changed.
+- **`_checkTurn`:** guesses go in seating order.
+- **The event leaves out the number**, so the page doesn't show it. The number is still in the transaction's input data.
 
 ### `revealLie` (Feature 3)
 
@@ -135,33 +132,23 @@ require(msg.sender == round.teller, "Only the teller can reveal");
 require(!round.lieRevealed, "Lie already revealed");
 require(lie >= MIN_CHOICE && lie <= MAX_CHOICE, "Lie must be 1, 2 or 3");
 require(computeHash(lie, secret, msg.sender) == round.lieHash, "Lie does not match hash");
+_checkTurn(Phase.RevealLie);
 round.lieRevealed = true;
 round.lie = lie;
-scores[round.teller] += round.voteCount;
-```
-- **The key line** is the hash check. If the teller tries a different lie or a different secret, the hash won't match.
-- **Closing voting:** setting `lieRevealed = true` both closes voting and allows players to reveal.
-- **Teller's score:** the teller gets `voteCount` points up front. Each correct guess takes one back later.
-
-### `revealVote` (Feature 3)
-
-```solidity
-require(round.lieRevealed, "Lie not revealed yet");
-require(vote.voteHash != bytes32(0), "You did not vote");
-require(!vote.revealed, "Vote already revealed");
-require(guess >= MIN_CHOICE && guess <= MAX_CHOICE, "Guess must be 1, 2 or 3");
-require(computeHash(guess, secret, msg.sender) == vote.voteHash, "Guess does not match hash");
-vote.revealed = true;
-vote.guess = guess;
-correct = (guess == round.lie);
-if (correct) {
-    scores[msg.sender] += 1;
-    scores[round.teller] -= 1;
+emit LieRevealed(roundId, lie, round.voteCount);
+for (uint256 i = 0; i < players.length; i++) {
+    address voter = players[i];
+    if (voter == round.teller) continue;
+    bool correct = guesses[roundId][voter] == lie;
+    scores[correct ? voter : round.teller]++;
+    emit VoteScored(roundId, voter, correct);
 }
 ```
-- **Order of checks:** each `require` must pass before any change is made. This is the "checks, then effects" pattern.
-- **`vote.revealed = true`:** stops the same vote scoring twice.
-- **Why `-= 1` can't underflow:** the teller got +1 for this exact vote in `revealLie`, and each vote can only be revealed once. Even if it somehow could underflow, 0.8.x would revert.
+- **The key line** is the hash check. A different lie or secret gives a different hash.
+- **`_checkTurn(Phase.RevealLie)`:** the teller can only reveal after every other player has guessed.
+- **Scoring loop:** each guesser gives exactly one point, to themselves if right, or to the teller if fooled. `correct ? voter : round.teller` picks which address gets it.
+- **Why a loop is safe here:** at most 5 players, so the loop is tiny and the gas is bounded.
+- **Checks, then effects:** every `require` runs before anything changes.
 
 ### `computeHash`
 
@@ -171,10 +158,8 @@ function computeHash(uint8 choice, bytes32 secret, address player) public pure r
 }
 ```
 - **`pure`:** reads no state. It's just math.
-- **`public`:** the contract uses it internally, and anyone can call it for free.
 - **`abi.encodePacked`:** glues the bytes together: 1 byte for the choice, 32 for the secret, 20 for the address. Then `keccak256` hashes them.
-- **Matching in the console:** the console's `ethers.solidityPackedKeccak256(["uint8","bytes32","address"], …)` does the exact same packing.
-- **Caution on a real network:** you'd compute the hash locally in the browser, as we do in the demo, instead of sending your secret to a node.
+- **Matching in the console and page:** `ethers.solidityPackedKeccak256(["uint8","bytes32","address"], …)` does the exact same packing.
 
 ### `getWinners`
 
@@ -182,49 +167,55 @@ function computeHash(uint8 choice, bytes32 secret, address player) public pure r
 2. **No scores yet:** if the top score is 0, return an empty list.
 3. **Pass 2:** make an array of exactly that size and fill it with the top scorers.
 
-Solidity can't grow a `memory` array, so we need the count before making it. That's why there are two passes. It's a `view` function, so it's free to call and costs no gas from the console.
+Solidity can't grow a `memory` array, so we need the count first. That's why there are two passes. It's a `view` function, so it's free to call.
 
-### `_addPlayer`
+### Events and `roundExists`
 
-- **What it does:** adds the address to `players` only the first time, using `isPlayer` to check.
-- **`private`:** only the contract itself can call it.
-- **Leading underscore:** a naming convention for internal helpers.
+```solidity
+event RoundStarted(uint256 indexed roundId, address indexed teller);
+event StoriesPublished(uint256 indexed roundId, string[3] stories);
+event VoteCommitted(uint256 indexed roundId, address indexed voter);
+event LieRevealed(uint256 indexed roundId, uint8 lie, uint256 votesCast);
+event VoteScored(uint256 indexed roundId, address indexed voter, bool correct);
+```
+- **What events are:** logs stored with the transaction. Contracts can't read them, but apps can. The web page uses them for the stories, the activity feed and who guessed right.
+- **`indexed`:** lets apps filter, for example "all events for round 5".
+- **`roundExists`:** a modifier that rejects round IDs outside 1…`roundCount` with "Round does not exist". The `_;` marks where the function body runs.
 
 ---
 
 ## 3. Likely panel questions
 
 **Why blockchain and not a database?**
-A database owner can edit rows, including changing the answer or the scores. Here the lie is locked as a hash before voting, the rules are enforced by code that nobody controls, and every action is publicly verifiable. That's the *resibo*.
+A database owner can edit rows, including changing the answer or the scores. Here the lie is locked as a hash before anyone guesses, the rules (turns, one guess each, scoring) are enforced by code nobody controls, and every action is a signed, public transaction. That's the *resibo*.
 
 **What's stored on-chain? What isn't?**
-On-chain: rounds (teller, lie hash, revealed flag, lie, vote count), hidden votes, scores and players. Off-chain: the stories, which are spoken out loud, and the secrets, which only the teller and each voter hold until they reveal.
+On-chain: the table, rounds (teller, lie hash, revealed flag, lie, guess count), each guess, and scores. Written stories are published in an event. Off-chain: stories told out loud, and the teller's secret until the reveal.
 
 **Can the teller cheat?**
-- *Change the lie after seeing votes?* No. A different lie gives a different hash, and the reveal fails with "Lie does not match hash". We show this live.
-- *See the votes first?* No. Votes are hashes until revealed, and players only reveal after the lie is out.
-- *Refuse to reveal?* Yes, that round is just never scored. That's a known limitation. A deadline could fix it in a later part.
+- *Change the lie after seeing guesses?* No. A different lie gives a different hash: "Lie does not match hash". We show this live.
+- *Reveal early, before everyone guessed?* No: "Not your turn".
+- *Refuse to reveal?* Yes, the game stalls. That's a known limitation; a deadline could fix it.
 
 **Can a player cheat?**
-- *Vote twice?* No: "Already voted".
-- *Switch to the right answer after the lie is revealed?* No. Their hash was locked, so it fails with "Guess does not match hash".
-- *Copy someone's vote?* No, because the address is inside the hash.
-- *See other votes before voting?* No, they're hashes.
+- *Guess twice or change a guess?* No: "Already voted".
+- *Guess out of turn, or guess as the teller?* No: "Not your turn", "Teller cannot vote".
+- *See earlier guesses before their own turn?* **Yes, if they read the chain.** The guess is a plain number in the transaction input. The page and the events don't show it, but a block explorer or the console could. Guessing in turn order makes this matter. The fix is commit-reveal for guesses too (send a hash, reveal after the lie), at the cost of an extra transaction per player.
 
-**Why does the teller get points up front and lose them later?**
-Fooled players have no reason to reveal a wrong guess. If the teller had to wait for them, it might never get its points. If there were a separate "finalize" step, the teller could call it before anyone revealed. So the teller is paid per vote immediately, and each correct reveal takes 1 back. The net result is +1 per player fooled.
+**Why score everything inside `revealLie`?**
+One transaction scores the whole round, so nobody has to come back and reveal. Each guess gives exactly one point, so the totals always add up to the number of guesses.
 
-**What happens to a fooled player who never reveals?**
-Nothing. They'd score 0 either way, and the teller already got the point for fooling them.
+**When does the game end?**
+When someone reaches 3 × the number of players (6, 9, 12 or 15 points). `getTurn()` returns Finished and every write fails with "Game over". The whole final round counts, so several players can pass the target together and share the win.
 
 **Why `require` instead of custom errors?**
-The messages show up readably in the console and are clear to explain. Custom errors would save a little gas, and they'd be an easy future change.
+The messages show up readably in the console and are clear to explain. Custom errors would save a little gas.
 
 **What is `msg.sender`?**
 The address that signed the current transaction. In the console, `c.connect(alice)` makes Alice the sender.
 
 **`storage` vs `memory`?**
-`storage` is the permanent blockchain data. `memory` is a temporary copy that disappears after the call. We use `storage` pointers when we want our changes saved.
+`storage` is the permanent blockchain data. `memory` is a temporary copy that disappears after the call.
 
 **`view` / `pure` vs normal functions?**
 `view` reads state and `pure` reads nothing. Neither changes state, so calling them is free and needs no transaction. Normal functions change state, so they need a signed transaction and gas.
@@ -241,47 +232,43 @@ Hardhat's deployment system. The module `ignition/modules/BroTrustMe.js` says "d
 **What is gas?**
 The fee for computation and storage on Ethereum. Here we pay with free test ETH on the local node, so it costs nothing real.
 
-**What would you change for Part 2 and Part 3?**
-The web page already exists (section 4). Next possibilities are a reveal deadline, hiding *who* voted, and named players.
+**What would you change next?**
+Commit-reveal for guesses, a deadline or skip for slow players, and starting a new game without redeploying.
 
 **How do you know it works?**
-There are 27 automated tests (`npx hardhat test`). They cover a full two-round game, scoring, ties, every rejection, and the vote-copy attack.
+There are 33 automated tests (`npx hardhat test`): every rejection, turn order, scoring, the end-game targets for 2–5 players, ties, and written stories.
 
 ---
 
 ## 4. The web page
 
-Files: `frontend/public/app.js` (all the game logic in the browser), `index.html`, `style.css`, and `frontend/server.js` (a ~100-line Node server with no extra packages).
+Files in `frontend/public/`: `app.js` (wallet and button clicks), `actions.js` (sends transactions), `stories.js` (story drafts), `rounds.js` (reads rounds and events), `view.js` (draws the page), `game.js` (shared state, hashing, saved secrets). `frontend/server.js` is a small Node server with no extra packages. [PLAY.md](PLAY.md) has a click-by-click code guide.
 
 **What does the server do?**
-Three things: it serves the page; `/config.json` hands the page the contract address (read from Ignition's `deployed_addresses.json`) and the ABI (from the compiled artifact); `/rpc` passes JSON-RPC calls to the Hardhat node so the page can read the chain. It only listens on `127.0.0.1`.
+It serves the page; `/config.json` hands the page the contract address (from Ignition's `deployed_addresses.json`) and the ABI (from the compiled artifact); `/rpc` passes JSON-RPC calls to the Hardhat node so the page can read the chain. It only listens on `127.0.0.1`.
 
 **Where does commit-reveal happen in the page?**
 - `newSecret()` makes 32 random bytes with `ethers.randomBytes`.
 - `makeHash()` uses `ethers.solidityPackedKeccak256(["uint8","bytes32","address"], …)`, exactly the contract's `computeHash`.
-- Only the hash is sent (`startRound` / `commitVote`). The number and secret are saved in the browser's `localStorage` until it's time to reveal.
-- To reveal, the page sends the saved number and secret (`revealLie` / `revealVote`), and the contract re-hashes and compares.
+- Only the hash is sent with `startRound` / `startRoundWithStories`. The lie number and secret are saved in the browser's `localStorage` until the reveal.
+- `revealLie` sends the saved number and secret, and the contract re-hashes and compares.
 
-**What if the secret is lost (other browser, cleared data)?**
-Each round card has a "Backup of your secret" while it's still hidden. If the page can't find a saved secret, it shows a form to type the number and secret in by hand.
-
-**How does the page know a saved secret is still good?**
-For a vote it recomputes the hash and compares it with `votes(roundId, me).voteHash` on-chain. For a lie it checks that the saved `startRound` transaction exists on this node and was sent by this account. After a node restart the old secrets fail these checks and are ignored.
+**What if the teller's secret is lost?**
+The round card offers a "Backup of your secret" while the lie is hidden, and a form to type the number and secret in by hand.
 
 **Reads vs writes?**
-Reads (`roundCount`, `getRound`, `votes`, `scores`, `getPlayers`, `getWinners`, and the event logs) are free calls through `/rpc`. Writes need a signer: MetaMask (`BrowserProvider.getSigner()`) or, for one-laptop play, one of the node's unlocked test accounts (`JsonRpcProvider.getSigner(address)`).
+Reads (`getTurn`, `getRound`, `scores`, `getPlayers`, `getWinners`, and the event logs) are free calls through `/rpc`. Writes need a signer: MetaMask, or for one-laptop play one of the node's test accounts (the "Play as" button).
 
 **How does the screen update?**
-The page listens for new blocks (`provider.on("block")`) and reloads the round list, the leaderboard and the activity feed. The feed and the per-round "who guessed what" come from the four events.
-
-**How are errors shown?**
-The page pulls the contract's `require` message out of the error, so a wrong reveal shows "Guess does not match hash", just like in the console.
+The page listens for new blocks and reloads the turn, rounds, leaderboard and activity feed from the contract and its events.
 
 ---
 
 ## 5. Practice
 
-- Each of you should explain `revealVote` out loud, line by line, without notes.
-- Each of you should walk through the scoring of the demo round: why does the teller end with 1?
+- Each of you should explain `revealLie` out loud, line by line, without notes, including the scoring loop.
+- Each of you should explain `getTurn`: who tells in round 3 of a 4-player game, and who guesses first?
+- Walk through the scoring of the demo round: why does the teller end with 1?
+- Be ready to answer honestly: "Can a player see earlier guesses?"
 - Run [DEMO.md](DEMO.md) from a fresh node, twice, taking turns.
-- Play a round in the browser ([PLAY.md](PLAY.md)) and explain what each button sends to the contract.
+- Play a game in the browser ([PLAY.md](PLAY.md)) and explain what each button sends to the contract.

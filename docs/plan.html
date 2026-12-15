@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bro, Trust Me: Contract Plan</title>
+<!-- Source for docs/BroTrustMe-Plan.pdf. Regenerate with Edge or Chrome: Print → Save as PDF (A4, no headers/footers). -->
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  :root { --ink:#0a1522; --red:#c11b1d; --blue:#0f3c7a; --line:#d9cdb8; --soft:#f6efe3; --muted:#5d6470; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 10.5pt/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9.3pt; }
+  code { background: #eef2f8; padding: 0 3px; border-radius: 3px; }
+
+  header.cover { background: var(--ink); color: #fff; padding: 18px 22px 16px; border-bottom: 5px solid var(--red); border-radius: 6px; }
+  .cover h1 { margin: 0; font-size: 26pt; font-weight: 900; letter-spacing: .02em; line-height: 1; }
+  .cover h1 span { color: #e0413f; }
+  .cover .tag { margin: 6px 0 12px; color: #c9d3e0; font-style: italic; }
+  .cover table { border-collapse: collapse; font-size: 9.5pt; }
+  .cover td { padding: 1px 14px 1px 0; color: #e6ebf2; }
+  .cover td:first-child { color: #9fb0c6; }
+
+  h2 { font-size: 14pt; color: var(--blue); margin: 20px 0 6px; padding-bottom: 3px; border-bottom: 2px solid var(--red); break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14px 0 4px; break-after: avoid; }
+  h3 .num { display: inline-block; background: var(--red); color: #fff; border-radius: 50%; width: 18px; height: 18px; text-align: center; font-size: 9pt; line-height: 18px; margin-right: 6px; }
+  p { margin: 0 0 8px; }
+  ul, ol { margin: 0 0 8px; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+
+  table.t { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: 9.5pt; break-inside: avoid; }
+  .t th { background: var(--soft); color: var(--blue); text-align: left; font-weight: 700; padding: 5px 7px; border: 1px solid var(--line); }
+  .t td { padding: 5px 7px; border: 1px solid var(--line); vertical-align: top; }
+  .t td.k { width: 22%; font-weight: 600; background: #fcfaf6; }
+  .yes { color: #1d7a4b; font-weight: 700; text-align: center; }
+  .no { color: #a3231f; text-align: center; }
+  .note { background: var(--soft); border-left: 4px solid var(--blue); padding: 7px 10px; margin: 6px 0 10px; font-size: 9.6pt; break-inside: avoid; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .box { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  .box h4 { margin: 0 0 4px; font-size: 10pt; color: var(--blue); }
+  .feature { break-inside: avoid; }
+  .rejects { font-size: 9.2pt; color: var(--muted); margin-top: -4px; }
+  .pb { break-before: page; }
+  figure { margin: 6px 0 0; break-inside: avoid; }
+  figcaption { font-size: 9pt; color: var(--muted); margin-top: 4px; }
+  footer { margin-top: 18px; font-size: 8.5pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <h1>BRO, <span>TRUST ME.</span></h1>
+  <p class="tag">Two truths. One lie. May resibo. · Smart contract plan</p>
+  <table>
+    <tr><td>Course</td><td>SE 4234 / SE 4244 Cryptography / Blockchain · Mini-dApp, Part 1 (Prelim)</td></tr>
+    <tr><td>Group</td><td>SUMAN</td></tr>
+    <tr><td>Leader</td><td>Paul Andrei Ardiente</td></tr>
+    <tr><td>Member</td><td>Nicholae Sara</td></tr>
+    <tr><td>Contract</td><td>BroTrustMe.sol · Solidity ^0.8.24 · Ethereum (Hardhat local node)</td></tr>
+  </table>
+</header>
+
+<h2>1. Problem</h2>
+<p>“Two truths and a lie” runs on trust. One friend (the <b>teller</b>) tells three stories and everyone else guesses which one is the lie. Today nothing stops cheating:</p>
+<ul>
+  <li>The teller can quietly change which story was the lie <b>after</b> seeing everyone's guesses.</li>
+  <li>Players can change their guess <b>after</b> hearing the answer, or guess out of turn.</li>
+  <li>Scores live on someone's notes and can be edited. There is no receipt (<i>resibo</i>) of who said what, or when.</li>
+</ul>
+
+<h2>2. Scope</h2>
+<div class="two">
+  <div class="box">
+    <h4>In scope</h4>
+    <ul>
+      <li>One game for a fixed table of 2–5 players, taking turns in seating order.</li>
+      <li>The teller locks the lie as a hash before anyone guesses.</li>
+      <li>Each other player locks one guess per round, in turn.</li>
+      <li>Revealing the lie scores the whole round automatically.</li>
+      <li>The game ends at 3 × the number of players; ties share the win.</li>
+      <li>Stories told out loud or written on-chain.</li>
+      <li>Web page + MetaMask, and the Hardhat console for the demo.</li>
+    </ul>
+  </div>
+  <div class="box">
+    <h4>Out of scope</h4>
+    <ul>
+      <li>Real money or real ETH: test accounts only.</li>
+      <li>Hiding guesses cryptographically (see Known limitations).</li>
+      <li>Deadlines or skipping slow players.</li>
+      <li>Player names, accounts or log-ins.</li>
+      <li>Several games per deployment, or a public network.</li>
+    </ul>
+  </div>
+</div>
+<p style="margin-top:8px"><b>Users:</b> groups of friends (<i>barkada</i>) playing at parties, hangouts or in class, 2 to 5 at a table. Each player uses a wallet. For the lab these are the Hardhat test accounts.</p>
+
+<h2>3. Contract plan</h2>
+<h3>What the contract stores</h3>
+<table class="t">
+  <tr><th style="width:27%">Data</th><th style="width:21%">Type</th><th>Meaning</th></tr>
+  <tr><td><code>players</code>, <code>isPlayer</code></td><td><code>address[]</code>, <code>mapping</code></td><td>The table in turn order, set once by <code>startGame</code></td></tr>
+  <tr><td><code>roundCount</code></td><td><code>uint256</code></td><td>Rounds started so far. Round IDs are 1 to <code>roundCount</code>.</td></tr>
+  <tr><td><code>rounds[roundId]</code></td><td><code>Round</code> struct</td><td><code>teller</code>, <code>lieHash</code>, <code>lieRevealed</code>, <code>lie</code> (0 until revealed), <code>voteCount</code></td></tr>
+  <tr><td><code>guesses[roundId][player]</code></td><td><code>uint8</code> (private)</td><td>The player's guess, 1–3 (0 = no guess yet)</td></tr>
+  <tr><td><code>scores[player]</code></td><td><code>uint256</code></td><td>Total score in this game</td></tr>
+  <tr><td><code>MAX_PLAYERS</code>, <code>winningScore()</code></td><td>constant, view</td><td>At most 5 players; target score = 3 × number of players</td></tr>
+</table>
+<div class="note">
+  <b>Commit hash for the lie:</b>
+  <code>keccak256(abi.encodePacked(uint8 lie, bytes32 secret, address teller))</code><br>
+  The random 32-byte <b>secret</b> stops anyone guessing the hash by trying 1, 2 and 3. The <b>teller's address</b> ties the commitment to the teller.<br>
+  <b>Stories:</b> told out loud (never stored), or written with <code>startRoundWithStories</code>, which publishes them in the <code>StoriesPublished</code> event. Only the lie stays hidden until the reveal.
+</div>
+
+<h3>Who can do what</h3>
+<table class="t">
+  <tr><th style="width:18%">Role</th><th style="width:30%">Who</th><th>Can do</th></tr>
+  <tr><td class="k">First player</td><td>Whoever calls <code>startGame</code></td><td>Picks the table (2–5 wallets in turn order). Must be first in the list.</td></tr>
+  <tr><td class="k">Teller</td><td>The player whose turn it is to tell (rotates every round)</td><td>Lock the lie, then reveal it after everyone has guessed. Cannot guess in their own round.</td></tr>
+  <tr><td class="k">Guesser</td><td>Every other player at the table</td><td>Lock one guess per round, on their turn.</td></tr>
+  <tr><td class="k">Anyone</td><td>Any wallet, free</td><td>Read the turn, rounds, scores, players and winners.</td></tr>
+</table>
+<table class="t">
+  <tr><th style="width:28%">Function</th><th>Teller of the round</th><th>Other players at the table</th><th>Not at the table</th></tr>
+  <tr><td><code>startGame</code></td><td colspan="3" class="yes" style="text-align:left">Once per deployment, by the first wallet in the roster</td></tr>
+  <tr><td><code>startRound</code>, <code>startRoundWithStories</code></td><td class="yes">✔ on their turn to tell</td><td class="no">✘ (Not your turn)</td><td class="no">✘</td></tr>
+  <tr><td><code>commitVote</code></td><td class="no">✘ (Teller cannot vote)</td><td class="yes">✔ once, on their turn</td><td class="no">✘</td></tr>
+  <tr><td><code>revealLie</code></td><td class="yes">✔ once, after all guesses</td><td class="no">✘</td><td class="no">✘</td></tr>
+  <tr><td>Read functions</td><td class="yes">✔</td><td class="yes">✔</td><td class="yes">✔ free</td></tr>
+</table>
+<p>There is no owner or admin. Everyone at the table takes a turn as teller.</p>
+
+<h2>4. Features and functions</h2>
+<p><b>Scoring:</b> when the teller reveals the lie, the contract scores the whole round at once. Each guess gives exactly <b>1 point</b>: to the <b>guesser</b> if they found the lie, or to the <b>teller</b> if the guesser was fooled. The game ends when someone reaches <b>3 × the number of players</b> (6, 9, 12 or 15). Winners are all players tied at the top score.</p>
+
+<div class="feature">
+<h3><span class="num">0</span>Set up the table</h3>
+<table class="t">
+  <tr><td class="k">Function</td><td><code>startGame(address[] roster)</code></td></tr>
+  <tr><td class="k">Who may call</td><td>The first wallet in <code>roster</code>, once per deployment.</td></tr>
+  <tr><td class="k">What it changes</td><td>Stores the 2–5 players in turn order (<code>players</code>, <code>isPlayer</code>). The first player tells first.</td></tr>
+  <tr><td class="k">Returns</td><td>Nothing</td></tr>
+</table>
+<p class="rejects">Rejects: “Game already started”, “Choose 2 to 5 players”, “First player must start”, “Invalid or duplicate player”.</p>
+</div>
+
+<div class="feature">
+<h3><span class="num">1</span>Lock the lie</h3>
+<table class="t">
+  <tr><td class="k">Function</td><td><code>startRound(bytes32 lieHash) returns (uint256 roundId)</code><br><code>startRoundWithStories(bytes32 lieHash, string[3] stories) returns (uint256 roundId)</code></td></tr>
+  <tr><td class="k">Who may call</td><td>The player whose turn it is to tell.</td></tr>
+  <tr><td class="k">What it changes</td><td>Creates a new round with the caller as teller and stores the lie hash. Emits <code>RoundStarted</code>. The second version also publishes the three written stories (1–512 bytes each) in <code>StoriesPublished</code>.</td></tr>
+  <tr><td class="k">Returns</td><td><code>roundId</code>, the new round's number</td></tr>
+</table>
+<p class="rejects">Rejects: “Lie hash is empty”, “Not your turn”, “Game over”, and “Invalid story length” for written stories.</p>
+</div>
+
+<div class="feature">
+<h3><span class="num">2</span>Lock a guess</h3>
+<table class="t">
+  <tr><td class="k">Function</td><td><code>commitVote(uint256 roundId, uint8 guess)</code></td></tr>
+  <tr><td class="k">Who may call</td><td>The guesser whose turn it is (going around the table after the teller), once per round, before the lie is revealed.</td></tr>
+  <tr><td class="k">What it changes</td><td>Stores the guess and adds 1 to <code>voteCount</code>. Emits <code>VoteCommitted</code> (without the number).</td></tr>
+  <tr><td class="k">Returns</td><td>Nothing</td></tr>
+</table>
+<p class="rejects">Rejects: “Round does not exist”, “Voting is closed”, “Teller cannot vote”, “Already voted”, “Guess must be 1, 2 or 3”, “Not your turn”.</p>
+</div>
+
+<div class="feature">
+<h3><span class="num">3</span>Reveal and score</h3>
+<table class="t">
+  <tr><td class="k">Function</td><td><code>revealLie(uint256 roundId, uint8 lie, bytes32 secret)</code></td></tr>
+  <tr><td class="k">Who may call</td><td>That round's teller, once, after every other player has guessed.</td></tr>
+  <tr><td class="k">What it changes</td><td>Re-hashes and checks the lie, stores it and <b>closes voting</b>. Gives 1 point per guess: the guesser if right, the teller if fooled. Emits <code>LieRevealed</code> and one <code>VoteScored</code> per guesser.</td></tr>
+  <tr><td class="k">Returns</td><td>Nothing</td></tr>
+</table>
+<p class="rejects">Rejects: “Round does not exist”, “Only the teller can reveal”, “Lie already revealed”, “Lie must be 1, 2 or 3”, “Lie does not match hash”, “Not your turn” (someone hasn't guessed yet).</p>
+</div>
+
+<h3>Read functions (free, no transaction)</h3>
+<table class="t">
+  <tr><th style="width:38%">Function</th><th>Returns</th></tr>
+  <tr><td><code>getTurn()</code></td><td>The phase (0 Setup, 1 Tell, 2 Guess, 3 RevealLie, 4 Finished) and whose turn it is</td></tr>
+  <tr><td><code>getRound(roundId)</code></td><td><code>teller</code>, <code>lieRevealed</code>, <code>lie</code>, <code>voteCount</code></td></tr>
+  <tr><td><code>scores(player)</code></td><td>The player's total score</td></tr>
+  <tr><td><code>getPlayers()</code></td><td>The table, in turn order</td></tr>
+  <tr><td><code>winningScore()</code></td><td>The target score: 3 × number of players</td></tr>
+  <tr><td><code>getWinners()</code></td><td>All players tied at the top score, and that score (empty list and 0 if nobody has scored)</td></tr>
+  <tr><td><code>computeHash(choice, secret, player)</code></td><td>The commit hash (helper)</td></tr>
+  <tr><td><code>roundCount()</code>, <code>isPlayer(addr)</code></td><td>Number of rounds; whether an address is at the table</td></tr>
+</table>
+
+<h2>5. Why blockchain, not a normal database?</h2>
+<ol>
+  <li><b>Nobody can change the lie afterwards.</b> The teller locks the lie as a hash <i>before</i> anyone guesses. A database admin (or the host) could edit a row. A stored hash can't be changed, and revealing a different answer fails the hash check.</li>
+  <li><b>Guesses are final.</b> Once sent, a guess can't be replaced (“Already voted”), and the lie is revealed only after everyone has guessed.</li>
+  <li><b>Rules are enforced by code, not by the host.</b> Turn order, one guess per player, the teller can't guess, and scores change only by the rules. No one runs the server, so no one can bend it.</li>
+  <li><b>Scoring is automatic and public.</b> One transaction scores the whole round. Anyone can read every round, score and winner, and every action is signed by a wallet. That's the <i>resibo</i>.</li>
+</ol>
+<table class="t">
+  <tr><th style="width:28%"></th><th>Normal database</th><th>Blockchain (BroTrustMe)</th></tr>
+  <tr><td class="k">Who can edit answers and scores</td><td>The admin or host, silently</td><td>No one. Data changes only through the contract's rules.</td></tr>
+  <tr><td class="k">Proof of who did what</td><td>Whatever the server logs say</td><td>Every action is a signed transaction from a wallet</td></tr>
+  <tr><td class="k">Rules and turns</td><td>Trust the server code you can't see</td><td>Public contract code, the same for everyone</td></tr>
+  <tr><td class="k">The hidden lie</td><td>The admin can read it</td><td>Only its hash is stored until the teller reveals</td></tr>
+</table>
+
+<h2>6. Architecture: web page → MetaMask → smart contract</h2>
+<figure>
+<svg viewBox="0 0 700 520" style="width:84%;display:block;margin:0 auto" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0a1522"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f3c7a"/></marker>
+  </defs>
+
+  <rect x="14" y="38" width="138" height="64" rx="10" fill="#fff" stroke="#d9cdb8" stroke-width="1.5"/>
+  <text x="83" y="64" text-anchor="middle" font-size="15" font-weight="700" fill="#0a1522">Players</text>
+  <text x="83" y="84" text-anchor="middle" font-size="11.5" fill="#5d6470">2–5 at the table</text>
+  <line x1="152" y1="70" x2="206" y2="70" stroke="#0a1522" stroke-width="2" marker-end="url(#a)"/>
+  <text x="179" y="62" text-anchor="middle" font-size="10.5" fill="#5d6470">click</text>
+
+  <rect x="210" y="16" width="240" height="108" rx="12" fill="#0a1522"/>
+  <text x="330" y="46" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">1 · Web page</text>
+  <text x="330" y="68" text-anchor="middle" font-size="11.5" fill="#c9d3e0">frontend/ · HTML + ethers.js</text>
+  <text x="330" y="86" text-anchor="middle" font-size="11.5" fill="#c9d3e0">makes the lie's secret + hash,</text>
+  <text x="330" y="103" text-anchor="middle" font-size="11.5" fill="#c9d3e0">keeps the secret until reveal</text>
+
+  <line x1="330" y1="124" x2="330" y2="230" stroke="#0a1522" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="342" y="142" font-size="11.5" font-weight="700" fill="#c11b1d">Writes (need a signature):</text>
+  <g font-family="Consolas, monospace" font-size="11" fill="#0a1522">
+    <text x="342" y="158">startGame(roster) · first player</text>
+    <text x="342" y="173">startRound(lieHash) · teller</text>
+    <text x="342" y="188">startRoundWithStories(lieHash, stories)</text>
+    <text x="342" y="203">commitVote(roundId, guess) · guesser</text>
+    <text x="342" y="218">revealLie(roundId, lie, secret) · teller</text>
+  </g>
+
+  <rect x="210" y="234" width="240" height="66" rx="12" fill="#f6851b"/>
+  <text x="330" y="262" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">2 · MetaMask</text>
+  <text x="330" y="284" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">signs with the player's wallet</text>
+
+  <line x1="330" y1="300" x2="330" y2="388" stroke="#0a1522" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="318" y="332" text-anchor="end" font-size="11.5" font-weight="700" fill="#0a1522">signed transaction</text>
+  <text x="318" y="348" text-anchor="end" font-size="11" fill="#5d6470">from the player's address</text>
+  <text x="318" y="363" text-anchor="end" font-size="11" fill="#5d6470">(gas paid in test ETH)</text>
+
+  <rect x="210" y="392" width="240" height="112" rx="12" fill="#c11b1d"/>
+  <text x="330" y="421" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">3 · BroTrustMe contract</text>
+  <text x="330" y="442" text-anchor="middle" font-size="11.5" fill="#ffe3e1">Hardhat local node · chain 31337</text>
+  <text x="330" y="460" text-anchor="middle" font-size="11.5" fill="#ffe3e1">checks turns and the lie's hash,</text>
+  <text x="330" y="477" text-anchor="middle" font-size="11.5" fill="#ffe3e1">scores each round, emits events</text>
+  <text x="330" y="494" text-anchor="middle" font-size="10.5" fill="#ffe3e1">deployed with Hardhat Ignition</text>
+
+  <path d="M452 70 H678 V448 H452" fill="none" stroke="#0f3c7a" stroke-width="2" stroke-dasharray="6 5" marker-start="url(#ab)" marker-end="url(#ab)"/>
+  <g font-size="11" fill="#0f3c7a">
+    <text x="466" y="250" font-weight="700">No MetaMask needed</text>
+    <text x="466" y="268" font-weight="700">Reads (free):</text>
+    <text x="466" y="283" font-family="Consolas, monospace">getTurn · getRound · scores</text>
+    <text x="466" y="298" font-family="Consolas, monospace">getPlayers · getWinners</text>
+    <text x="466" y="317" font-weight="700">Events → screen updates:</text>
+    <text x="466" y="332" font-family="Consolas, monospace">RoundStarted · StoriesPublished</text>
+    <text x="466" y="347" font-family="Consolas, monospace">VoteCommitted · LieRevealed</text>
+    <text x="466" y="362" font-family="Consolas, monospace">VoteScored</text>
+  </g>
+</svg>
+<figcaption>Solid arrows: transactions that change the chain and must be signed in MetaMask. Dashed: free reads and events, sent straight to the node. In the Part 1 console demo, the Hardhat console plays the role of the web page and MetaMask: <code>ethers.getSigners()</code> provides the test accounts that sign.</figcaption>
+</figure>
+
+<h2>7. Known limitations</h2>
+<ul>
+  <li><b>Guesses are not secret on-chain.</b> The contract stores them in a <code>private</code> mapping and the events leave out the number, but every transaction's inputs are public. Someone reading the chain could see earlier guesses before their own turn. Only the lie is protected by commit-reveal.</li>
+  <li><b>A player who never takes their turn</b> stalls the game. There is no deadline or skip.</li>
+  <li><b>One game per deployment.</b> The table is fixed by <code>startGame</code>; a new game needs a fresh deployment.</li>
+  <li><b>Written stories are public and permanent.</b> Keep personal details out.</li>
+  <li><b>Ties</b> return every tied player, not one winner.</li>
+</ul>
+
+<footer>Group SUMAN · Bro, Trust Me · Test accounts only: never a real wallet, private key or seed phrase. Source: github.com/nickasss/brotrustme</footer>
+</body>
+</html>
